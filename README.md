@@ -1,49 +1,72 @@
 # SkyRise
 
-Point at two nodes and say where to move the first one. Change your mind mid-command, preview the result, then confirm. SkyRise is a local-first Windows prototype with Mandarin speech recognition, optional DeepSeek Flash planning, and read-only highlighting in other apps.
+**English** · [简体中文](README.zh-CN.md)
 
-**指着两个节点说“把这个放到那个右边”，再说“等等，放下面”。** SkyRise 根据你说出“这个”和“那个”时的鼠标位置选择节点。你可以在模型回复前改口或停止，确认后才会改变布局。默认使用本地规则，不需要账户。可选 [DeepSeek Flash](https://api-docs.deepseek.com/zh-cn/)。
+**SkyRise is an open-source Windows desktop assistant inspired by [OpenAI Skydive](https://openai.com/index/meet-skydive/).**
 
-![SkyRise 内置画布上的移动预览](docs/preview.png)
+Point at two nodes on the built-in canvas and say where the first should go. You can revise the move before you confirm. Here’s an example, translated from Mandarin:
 
-## 先试这三个操作
+> “Move **this** to the right of **that**.”
+>
+> “Wait. Put it underneath.”
 
-1. **先看一遍回放。** 点击“重播指向”。模拟指针先后指向「离线评估」「模型训练」「数据准备」。即使转写最后才到，虚线仍在模型训练右侧。点击“下面”改变预览，点“确认移动”才写入。按 Esc 取消，Ctrl+Z 撤销。
-2. **换一条真实指令。** 依次点击两个节点以更换对象。右上角选择“Flash · 本机 CLI”，输入“放右边，等等，改到下方”，点击“预览移动”。也可以使用本地规则或官方 API。快捷方向按钮和重播始终走本地路径。
-3. **在另一个窗口里找按钮。** 并排打开目标应用，点“窗口指引”，输入可见按钮名称，开始后 3 秒内把鼠标移到目标窗口。唯一匹配时显示临时边框。多个候选或窗口移动时不猜测。图标控件可能使用与可见提示不同的辅助功能名称。
+What if your pointer has already moved to a third object by the time the transcript arrives? SkyRise matches “this” and “that” to **the nodes under your pointer when you said each word**. The dashed outline shows the proposed move. Nothing moves until you confirm.
 
-**现在能写入的只有自带画布。** 其他应用只支持按名称标注。没有全桌面视频采集、后台自动点击或通用代操作。关闭窗口会清空画布、历史和本轮指令。
+![SkyRise previews moving Evaluation to the right of Training. The original node stays in place until confirmation.](docs/preview.png)
 
-## 启动与构建
+## How it compares with OpenAI Skydive
 
-- 便携版：解压构建生成的 Windows x64 ZIP，双击 `skyrise.exe`。两个辅助程序保留在同一目录。只需要文字画布时可单独运行主程序。压缩包未签名。
-- Windows 源码构建：安装 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK、WebView2 Runtime 和 Python 3.10+。语音和指引使用系统 .NET Framework 4.x 自带的 C# 编译器。语音识别需要 Windows 桌面 zh-CN 识别器，自测还需要中文合成语音。
+[Skydive in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) can guide you through an app or act on your behalf. SkyRise 0.1 explores two parts of that experience on Windows:
+
+- **In the built-in canvas**, point, speak or type, revise the preview, then confirm or undo a move.
+- **In other Windows apps**, find a control by name and highlight it for three seconds. The guide is read-only. It never clicks or types, and it doesn't stream your desktop.
+
+SkyRise is an independent project, unaffiliated with OpenAI. The interface is in Simplified Chinese. Voice input supports a fixed set of Mandarin commands. **The replay below needs no microphone, account or API key.**
+
+## Try the replay
+
+For the canvas alone, use Windows 10 or 11 x64 with the Rust MSVC toolchain, Visual Studio C++ Build Tools, the Windows SDK and WebView2 Runtime. From the repository root, run:
+
+```bat
+cargo run --locked
+```
+
+1. Click **重播指向** (Replay) at the top right of the canvas. This silent demo takes about three seconds. Watch the pointer visit Evaluation, Training and then Dataset. The preview still places Evaluation to the **right of Training**.
+2. Click **下面** (Below) to change the preview. Press **Esc** to cancel, or click **确认移动** (Confirm move) and then **撤销** (Undo).
+3. To choose your own pair, click the node to move, then the reference node. Use a direction button or paste `把这个放到那个右边` into the command box and click **预览移动** (Preview move).
+
+The canvas and its history reset when you close the app. For browser debugging, run `cargo run --locked -- --serve 0` and open the printed loopback URL. Keep the service on `127.0.0.1`.
+
+## Build with voice and window guidance
+
+The complete build also needs Python 3.10+ and the .NET Framework 4.x C# compiler. From the repository root:
 
 ```bat
 py -X utf8 tools/build.py
 ```
 
-构建脚本将 `dist/skyrise.exe`、`dist/skyrise-voice.exe`、`dist/skyrise-guide.exe`、快速上手说明与许可证打成便携包。`--verify` 会打开隔离的非激活 WinForms 测试窗并使用合成音频，`--offline` 仅使用 Cargo 已有缓存。
+Run `dist/skyrise.exe` or unzip `dist/SkyRise-0.1.0-windows-x64.zip`. Keep `skyrise-voice.exe` and `skyrise-guide.exe` beside the main executable. The portable build is unsigned. Add `--verify` to run the desktop, speech and guide checks, or `--offline` to use only cached Cargo dependencies.
 
-开发调试可运行 `cargo run --locked -- --serve 0`，在浏览器打开控制台给出的回环地址。调试版只在可执行文件同目录查找两个辅助程序。桌面与浏览器使用相同的内嵌前端，无需前端构建服务。应用仅监听 `127.0.0.1`，请勿将本地接口通过反向代理暴露到网络。
+**Mandarin voice.** Install the Windows `zh-CN` desktop recognizer. Click **中文语音** (Voice), wait for **请说指令**, then say `把这个放到那个右边`. Hover over the first node as you say `这个` (“this”) and the second as you say `那个` (“that”). To change the preview, click **中文语音** again and say `放下面` (“put it below”). Each press listens for one utterance, up to 12 seconds. If timing is missing or pointing is ambiguous, SkyRise asks you to try again. Speech self-tests use a Chinese text-to-speech voice.
 
-## 模型与语音
+**Window guide.** Put another app beside SkyRise. Click **窗口指引** (Window guide), enter a visible control's name and click **开始指引** (Start). Move the pointer into the target window within three seconds. SkyRise uses Windows UI Automation to find a unique match. Duplicate names and custom-drawn controls may prevent a match.
 
-| 方式 | 启用条件 | 发往外部的数据 |
+## Choose how commands are interpreted
+
+| Mode | Setup | What leaves the machine |
 | --- | --- | --- |
-| 本地规则（默认） | 无 | 无。解析“放到左边”“等等，改到下方”等限定口令。 |
-| Flash · 本机 CLI | 已配置可路由 `deepseek-flash` 的 Codex CLI。非默认安装可用 `SKYRISE_CODEX_EXE` 指定可信的原生程序绝对路径。 | 指令、固定节点字典和绑定 ID 交给当前 CLI 配置的服务商；CLI 可能附带其系统上下文。 |
-| Flash · 官方 API | 启动前在进程环境设置 `DEEPSEEK_API_KEY`，请不要把密钥存入仓库。 | 同样的动作规划请求，通过 HTTPS 发送到 DeepSeek。 |
+| 本地规则 · Local rules (default) | None. Handles a small set of Chinese movement commands. | Nothing. Replay and direction buttons always use this path. |
+| Flash · 本机 CLI | A Codex CLI installation whose provider supports `deepseek-flash`. Set `SKYRISE_CODEX_EXE` to a trusted absolute executable path if needed. | Command text, the fixed node dictionary and selected IDs go to your CLI provider. The CLI may include its own system context. |
+| Flash · 官方 API | Set `DEEPSEEK_API_KEY` in the app's environment before launch. | The same planning input goes to [DeepSeek](https://api-docs.deepseek.com/) over HTTPS. |
 
-CLI 模式需要你自己的服务商支持该模型名。检测到可执行文件不代表服务商可用。两条模型路径可能产生费用；失败不会静默切换到其他模型。模型只可返回绑定对象的四向移动或追问，不能选择程序、控制鼠标、执行脚本或自行确认。
+Speech recognition and window lookup run locally. Flash receives no audio or window contents from SkyRise. Both Flash options may incur charges. A failed request never silently switches providers. The model can propose one of four directions or ask for clarification; only you can confirm a move.
 
-点击“中文语音”后才启用麦克风，一次最多 12 秒，识别一句即停。等状态提示后，在说“这个”和“那个”的同时分别将鼠标停在两个节点上，无需点击。也可说“放下面”调整当前一对节点。词时间缺失或指代不明时请重新指选。语音在本机识别；仅当选择 Flash 时，将识别文本交给模型。本版不支持持续监听或跨句自动打断。
+## Under the hood
 
-## 结构与验证
+The [timing engine](src/engine.rs) matches each spoken reference to the node the pointer hovered over for at least 70% of the time it took to say that word. The [session layer](src/session.rs) discards superseded replies and ties each one-use confirmation to the current preview and canvas version. Confirmations expire after 120 seconds.
 
-- [时序引擎](src/engine.rs)：以音频时间区间计算指向的有效覆盖率，处理改口、停止和版本变化。[9 个合成时序样例](fixtures/point-and-correct.json) 可脱离桌面重放。
-- [会话层](src/session.rs)：一条新指令替换旧请求；确认凭据限制到当前页面、序号、画布版本和唯一计划，120 秒有效，使用一次即作废。模型请求不持有会话锁。
-- [语音](voice/README.md)、[只读指引](guide/README.md)、[独立 UIA 计数器探针](probes/windows/README.md)。后者只操作自己的测试窗口，不随主程序启动。
-- [验证记录与复现命令](docs/VALIDATION.md) · [测试原始汇总](docs/results-2026-12-15.json) · [初始设计提案](docs/RFC-0001.md)
+- [Nine replay scenarios](fixtures/point-and-correct.json) · [Flash evaluation cases](fixtures/flash-eval.json) · [Recorded results](docs/results-2026-12-15.json)
+- [Validation and reproduction steps](docs/VALIDATION.md) · [Design proposal](docs/RFC-0001.md) (Chinese)
+- [Speech bridge](voice/README.md) · [Window guide](guide/README.md) · [Isolated UI Automation probe](probes/windows/README.md) (Chinese)
 
-开源许可：[Apache-2.0](LICENSE)。SkyRise 是独立项目，未使用 Skydive 私有模型或代码。
+[Apache License 2.0](LICENSE)

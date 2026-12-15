@@ -1,0 +1,14 @@
+/target/
+**/target/
+/dist/
+.env
+.env.*
+!.env.example
+*.log
+*.local
+*.tmp
+__pycache__/
+.venv/
+node_modules/
+*.wav
+*.onnx

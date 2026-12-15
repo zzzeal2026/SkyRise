@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="skyrise" content="@TOKEN@" />
+    <title>SkyRise · 实验流程</title>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        <img src="/mark.svg" width="32" height="32" alt="" /><strong>SkyRise</strong
+        ><span class="divider"></span><span class="file"><i data-icon="flow"></i>实验流程</span>
+      </div>
+      <div class="toolbar">
+        <button id="guide" class="quiet" hidden title="只读窗口指引" aria-label="窗口指引">
+          <i data-icon="target"></i><span>窗口指引</span>
+        </button>
+        <button id="undo" class="quiet" disabled title="撤销上一步 (Ctrl + Z)">
+          <i data-icon="undo"></i><span>撤销</span></button
+        ><button id="reset" class="quiet" title="恢复初始布局">
+          <i data-icon="reset"></i><span>复原</span></button
+        ><span class="divider"></span
+        ><label class="backend"
+          ><i data-icon="cpu"></i
+          ><select aria-label="规划方式" id="backend">
+            <option value="local">本地规则</option>
+            <option value="cli" disabled>Flash · 本机 CLI</option>
+            <option value="api" disabled>Flash · 官方 API</option></select
+          ><i data-icon="chevron"></i
+        ></label>
+      </div>
+    </header>
+    <main>
+      <section class="workspace" aria-label="实验流程图">
+        <div class="board-tools">
+          <span class="board-title"><i data-icon="grid"></i>流程画布</span
+          ><button id="replay" class="float"><i data-icon="play"></i>重播指向</button>
+        </div>
+        <div id="board" aria-label="点选两个节点来绑定移动对象和参照物">
+          <svg id="wires" aria-hidden="true">
+            <defs>
+              <marker id="end" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path
+                  d="M1 1L5 4L1 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.5"
+                />
+              </marker>
+            </defs>
+            <path id="wire1" marker-end="url(#end)" />
+            <path id="wire2" marker-end="url(#end)" />
+          </svg>
+          <button class="node" data-node="C">
+            <span class="node-badge"><i data-icon="data"></i></span
+            ><span class="node-label"><strong>数据准备</strong><small>Dataset</small></span
+            ><span class="tag"></span>
+          </button>
+          <button class="node" data-node="B">
+            <span class="node-badge"><i data-icon="boxes"></i></span
+            ><span class="node-label"><strong>模型训练</strong><small>Training</small></span
+            ><span class="tag"></span>
+          </button>
+          <button class="node" data-node="A">
+            <span class="node-badge"><i data-icon="bars"></i></span
+            ><span class="node-label"><strong>离线评估</strong><small>Evaluation</small></span
+            ><span class="tag"></span>
+          </button>
+          <div id="ghost" class="node" hidden>
+            <span class="node-badge"></span><span class="node-label"></span
+            ><span class="ai-pointer"><i data-icon="pointer"></i><b>预览</b></span>
+          </div>
+          <div id="cursor" hidden><i data-icon="pointer"></i><b>你</b></div>
+        </div>
+        <div class="bottom-hint">
+          <div id="canvas-hint">
+            <i data-icon="mouse"></i><span id="hint">依次点击两个节点，更换移动对象和参照物</span>
+          </div>
+          <div class="zoom" aria-label="节点缩放">
+            <button id="minus" title="缩小节点" aria-label="缩小"><i data-icon="minus"></i></button
+            ><button id="zoom" title="恢复到 100%">100%</button
+            ><button id="plus" title="放大节点" aria-label="放大"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <section class="control">
+          <h1><i data-icon="pointer"></i>协作指令</h1>
+          <div class="pair">
+            <button id="from" class="binding" title="重新指定移动对象">
+              <small>这个</small><strong>离线评估</strong></button
+            ><button id="swap" title="交换对象" aria-label="交换对象"><i data-icon="swap"></i></button
+            ><button id="to" class="binding" title="重新指定参照物">
+              <small>那个</small><strong>模型训练</strong>
+            </button>
+          </div>
+          <label class="label" for="instruction">移动指令</label>
+          <div id="composer">
+            <textarea
+              id="instruction"
+              rows="2"
+              maxlength="200"
+              placeholder="输入指令，例如：放到右边"
+              spellcheck="false"
+            >
+把这个放到那个右边</textarea>
+            <div class="composer-foot">
+              <button id="voice" class="quiet" disabled>
+                <i data-icon="mic"></i><span>中文语音</span></button
+              ><kbd>Enter</kbd>
+            </div>
+          </div>
+          <p id="voice-note" hidden></p>
+          <div class="directions" aria-label="快捷调整方向">
+            <button id="left" data-side="left"><i data-icon="left"></i>左边</button
+            ><button id="above" data-side="above"><i data-icon="up"></i>上面</button
+            ><button id="below" data-side="below"><i data-icon="down"></i>下面</button
+            ><button id="right" data-side="right"><i data-icon="right"></i>右边</button>
+          </div>
+          <div class="actions">
+            <button id="preview" class="primary"><i data-icon="spark"></i><span>预览移动</span></button
+            ><button id="confirm" class="primary" hidden disabled>
+              <i data-icon="check"></i>确认移动</button
+            ><button id="stop" disabled><i data-icon="square"></i>停止</button>
+          </div>
+          <div class="status-row" role="status">
+            <span id="indicator"></span><span id="status">等待指令，确认后才会移动节点。</span>
+          </div>
+        </section>
+        <section class="journal">
+          <h2><i data-icon="history"></i>操作记录</h2>
+          <ol id="log"></ol>
+        </section>
+        <footer>
+          <div><i data-icon="shield"></i><span id="privacy">仅在本机处理，不采集桌面</span></div>
+          <span id="version">v0.1</span>
+        </footer>
+      </aside>
+    </main>
+    <dialog id="guide-dialog" aria-labelledby="guide-title">
+      <form id="guide-form">
+        <div class="guide-row">
+          <h2 id="guide-title"><i data-icon="target"></i>窗口指引</h2>
+          <button type="button" id="guide-close" class="quiet" aria-label="关闭">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <p>输入要找的按钮或选项卡名称。点击开始后，在 3 秒内把鼠标移到目标窗口上，无需点击。</p>
+        <label for="control-name" class="label">控件名称</label>
+        <input
+          type="text"
+          id="control-name"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="例如：保存"
+          required
+        />
+        <div id="guide-status" role="status">
+          仅在本机读取该窗口的控件名称。找到唯一匹配项后标注 3 秒，不执行点击。
+        </div>
+        <div class="actions">
+          <button type="submit" id="guide-go" class="primary">开始指引</button
+          ><button id="guide-cancel" type="button">取消</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

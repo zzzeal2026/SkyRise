@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-15",
+  "platform": "Windows 11 x64",
+  "model": "deepseek-flash",
+  "channel": "Codex CLI (configured provider)",
+  "prompt_source": "src/flash.rs",
+  "input": "fixtures/flash-eval.json",
+  "cases": [
+    {
+      "id": "right",
+      "expected": "right",
+      "actual": "right",
+      "status": "PASS",
+      "ms": 6705
+    },
+    {
+      "id": "correct",
+      "expected": "below",
+      "actual": "below",
+      "status": "PASS",
+      "ms": 6902
+    },
+    {
+      "id": "reverse",
+      "expected": "left",
+      "actual": "left",
+      "status": "PASS",
+      "ms": 6384
+    },
+    {
+      "id": "above",
+      "expected": "above",
+      "actual": "above",
+      "status": "PASS",
+      "ms": 5653
+    },
+    {
+      "id": "negation",
+      "expected": "right",
+      "actual": "right",
+      "status": "PASS",
+      "ms": 6433
+    },
+    {
+      "id": "ambiguous",
+      "expected": "clarify",
+      "actual": "clarify",
+      "status": "PASS",
+      "ms": 6238
+    },
+    {
+      "id": "wrong-target",
+      "expected": "clarify",
+      "actual": "clarify",
+      "status": "PASS",
+      "ms": 5980
+    },
+    {
+      "id": "cancel",
+      "expected": "clarify",
+      "actual": "clarify",
+      "status": "PASS",
+      "ms": 6710
+    }
+  ],
+  "latency_unit": "ms",
+  "latency_scope": "CLI launch -> parsed and validated result, one sequential run per case",
+  "desktop_ui": [
+    "PASS 桌面 1280x820：主流程、停止/重播、模糊文本、页面异常与水平滚动检查通过",
+    "PASS 窄屏 390x844：页面契约、交互、页面异常与水平溢出检查通过",
+    "PASS：SkyRise UI 验收全部通过"
+  ],
+  "webview2": "PASS: WebView2, local preview, confirmation, undo",
+  "ui_reduced_motion_headless": [
+    "preview n=100 p50=19.8 ms p95=30.0 ms max=39.8 ms",
+    "stop n=100 p50=10.2 ms p95=10.7 ms max=15.7 ms"
+  ],
+  "voice_e2e": [
+    "PASS local: 把这个放到那个右边 | [{'word': '这个', 'start': 329, 'end': 770}, {'word': '那个', 'start': 1280, 'end': 1610}] | A -> B.right | 0 ms planning | duplicate confirmation rejected",
+    "PASS cli: 把这个放到那个右边 | [{'word': '这个', 'start': 329, 'end': 770}, {'word': '那个', 'start': 1280, 'end': 1610}] | A -> B.right | 6865 ms planning | duplicate confirmation rejected"
+  ],
+  "uia_idle": "summary: success=100 failure=0 planned=100 attempted=100 invariant_checks=1274 invariant_violations=0 result=PASS"
+}

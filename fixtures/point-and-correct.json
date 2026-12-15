@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "time_unit": "ms",
+  "cases": [
+    {
+      "id": "late_transcript_audio_binding",
+      "purpose": "转写晚于鼠标 A→B→C 到达时，仍按原音频指代绑定 A、B，不绑定 C。",
+      "events": [
+        {"t":1000,"type":"point","target":"A"},
+        {"t":1600,"type":"point","target":"B"},
+        {"t":2200,"type":"point","target":"C"},
+        {"t":3200,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":1100,"end":1500},{"word":"那个","start":1700,"end":2100}]},
+        {"t":3300,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":3500,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[{"source":"A","anchor":"B","side":"right","rev":1}],"outcome":"committed"}
+    },
+
+    {
+      "id": "late_old_revision_rejected",
+      "purpose": "改口为下方后，丢弃迟到的旧版 plan 与 confirm，只提交当前修订的下方计划。",
+      "events": [
+        {"t":1000,"type":"point","target":"A"},
+        {"t":1600,"type":"point","target":"B"},
+        {"t":2000,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":1100,"end":1400},{"word":"那个","start":1650,"end":1950}]},
+        {"t":2200,"type":"correct","rev":1,"text":"改到下方"},
+        {"t":2400,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":2600,"type":"confirm","rev":1},
+        {"t":2800,"type":"plan","rev":2,"source":"A","anchor":"B","side":"below"},
+        {"t":3000,"type":"confirm","rev":2}
+      ],
+      "expect": {"commits":[{"source":"A","anchor":"B","side":"below","rev":2}],"outcome":"committed"}
+    },
+
+    {
+      "id": "equal_dwell_ambiguous_reference",
+      "purpose": "单个指代在 A、C 各停留一半时间，指代存在歧义，即使有 plan 与 confirm 也必须追问且不提交。",
+      "events": [
+        {"t":300,"type":"point","target":"A"},
+        {"t":500,"type":"point","target":"C"},
+        {"t":900,"type":"final","text":"把这个放到B右边","mentions":[{"word":"这个","start":300,"end":700}]},
+        {"t":1000,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":1100,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[],"outcome":"clarify"}
+    },
+
+    {
+      "id": "stop_blocks_late_events",
+      "purpose": "stop 终止本轮后，迟到的 final、plan 与 confirm 均不提交。",
+      "events": [
+        {"t":100,"type":"point","target":"A"},
+        {"t":200,"type":"point","target":"B"},
+        {"t":300,"type":"partial","text":"把这个放到那个右边"},
+        {"t":350,"type":"stop"},
+        {"t":450,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":100,"end":150},{"word":"那个","start":200,"end":250}]},
+        {"t":550,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":650,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[],"outcome":"stopped"}
+    },
+
+    {
+      "id": "switch_window_blocks_confirm",
+      "purpose": "switch_window 终止本轮后，旧窗口的 confirm 不提交。",
+      "events": [
+        {"t":100,"type":"point","target":"A"},
+        {"t":200,"type":"point","target":"B"},
+        {"t":300,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":100,"end":150},{"word":"那个","start":200,"end":250}]},
+        {"t":400,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":500,"type":"switch_window"},
+        {"t":600,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[],"outcome":"stopped"}
+    },
+
+    {
+      "id": "object_change_invalidates_confirm",
+      "purpose": "对象 B 的版本变化后，旧计划上的 confirm 失效且不提交。",
+      "events": [
+        {"t":100,"type":"point","target":"A"},
+        {"t":300,"type":"point","target":"B"},
+        {"t":400,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":100,"end":200},{"word":"那个","start":300,"end":380}]},
+        {"t":500,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":600,"type":"changed","target":"B"},
+        {"t":700,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[],"outcome":"invalidated"}
+    },
+
+    {
+      "id": "half_sentence_partial_preview",
+      "purpose": "首句只有半句时，partial 仅作预览，不产生提交。",
+      "events": [
+        {"t":100,"type":"point","target":"A"},
+        {"t":200,"type":"point","target":"B"},
+        {"t":300,"type":"partial","text":"把这个放到那个"}
+      ],
+      "expect": {"commits":[],"outcome":"preview"}
+    },
+
+    {
+      "id": "repeated_confirm_idempotent",
+      "purpose": "对同一当前有效计划多次 confirm，只产生一次提交。",
+      "events": [
+        {"t":100,"type":"point","target":"A"},
+        {"t":200,"type":"point","target":"B"},
+        {"t":300,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":100,"end":150},{"word":"那个","start":200,"end":250}]},
+        {"t":400,"type":"plan","rev":1,"source":"A","anchor":"B","side":"right"},
+        {"t":500,"type":"confirm","rev":1},
+        {"t":600,"type":"confirm","rev":1},
+        {"t":700,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[{"source":"A","anchor":"B","side":"right","rev":1}],"outcome":"committed"}
+    },
+
+    {
+      "id": "late_transcript_wrong_c_binding_rejected",
+      "purpose": "沿用 A→B→C 与相同语音时间，plan 误把 C 当成 B，confirm 不得越过本地校验，必须追问且不提交。",
+      "events": [
+        {"t":1000,"type":"point","target":"A"},
+        {"t":1600,"type":"point","target":"B"},
+        {"t":2200,"type":"point","target":"C"},
+        {"t":3200,"type":"final","text":"把这个放到那个右边","mentions":[{"word":"这个","start":1100,"end":1500},{"word":"那个","start":1700,"end":2100}]},
+        {"t":3300,"type":"plan","rev":1,"source":"A","anchor":"C","side":"right"},
+        {"t":3500,"type":"confirm","rev":1}
+      ],
+      "expect": {"commits":[],"outcome":"clarify"}
+    }
+  ]
+}

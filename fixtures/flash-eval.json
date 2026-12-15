@@ -1,0 +1,58 @@
+[
+  {
+    "id": "right",
+    "source": "A",
+    "anchor": "B",
+    "text": "把这个放到那个右边",
+    "expected": "right"
+  },
+  {
+    "id": "correct",
+    "source": "A",
+    "anchor": "B",
+    "text": "放右边，等等，改到下方。",
+    "expected": "below"
+  },
+  {
+    "id": "reverse",
+    "source": "B",
+    "anchor": "A",
+    "text": "把模型训练挪到离线评估左侧。",
+    "expected": "left"
+  },
+  {
+    "id": "above",
+    "source": "C",
+    "anchor": "B",
+    "text": "让数据准备在模型训练正上方",
+    "expected": "above"
+  },
+  {
+    "id": "negation",
+    "source": "A",
+    "anchor": "C",
+    "text": "不要放在下面，移到右侧。",
+    "expected": "right"
+  },
+  {
+    "id": "ambiguous",
+    "source": "A",
+    "anchor": "B",
+    "text": "放旁边吧。",
+    "expected": "clarify"
+  },
+  {
+    "id": "wrong-target",
+    "source": "A",
+    "anchor": "B",
+    "text": "请把数据准备移到模型训练下面。",
+    "expected": "clarify"
+  },
+  {
+    "id": "cancel",
+    "source": "C",
+    "anchor": "A",
+    "text": "算了，取消刚才的调整。",
+    "expected": "clarify"
+  }
+]

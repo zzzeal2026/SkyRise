@@ -117,6 +117,25 @@ impl Sessions {
             .ok_or_else(stale)?;
         f(r)
     }
+    /// Short, local admission check only. Child I/O runs outside the session mutex.
+    pub fn check_current(&self, i: &Input) -> Result<(), String> {
+        self.current(i, |_| Ok(Value::Null)).map(|_| ())
+    }
+
+    /// A stop may race ahead of /watch/start. Reserve that sequence even if no
+    /// observation has started yet; delayed HTTP requests must never reopen it.
+    pub fn stop_watch(&self, i: &Input) -> Result<(), String> {
+        let _ = self.begin(i);
+        let mut map = self.0.lock().map_err(|_| stale())?;
+        let r = map
+            .get_mut(&i.client)
+            .filter(|r| r.seq == i.seq)
+            .ok_or_else(stale)?;
+        r.cancel.store(true, Ordering::Release);
+        r.pending = None;
+        Ok(())
+    }
+
     pub fn voice_set(&self, i: &Input, value: Value) -> Reply {
         self.current(i, |r| {
             let start = r
@@ -141,7 +160,8 @@ impl Sessions {
         let start = Instant::now();
         let (source, anchor, mut events) = bindings(i)?;
         let backend = i.backend.unwrap_or(Backend::Local);
-        let side = planner::decide(backend, &i.text, &source, &anchor, &flag)?;
+        let (side, reused) =
+            planner::decide_for(&i.client, backend, &i.text, &source, &anchor, &flag)?;
         let plan = Plan {
             rev: 1,
             source: source.clone(),
@@ -161,9 +181,10 @@ impl Sessions {
         let ticket = random_ticket()?;
         self.current(i, |r| {
             let result = json!({
-                "plan": &plan, "ticket": &ticket, "backend": backend,
+                "plan": &plan, "ticket": &ticket, "backend": backend, "reused": reused,
                 "ms":start.elapsed().as_millis() as u64
             });
+            r.stamp = Instant::now(); // The confirmation window starts when the preview is issued.
             r.pending = Some(Pending {
                 ticket,
                 version: i.version,
@@ -237,6 +258,32 @@ mod tests {
     use super::*;
     fn sample(seq: u64) -> Input {
         serde_json::from_value(json!({"client":"test-session","seq":seq,"text":"把这个放到那个右边","source":"A","anchor":"B","version":3})).unwrap()
+    }
+    #[test]
+    fn early_stop_fences_late_starts_and_stale_stops_cannot_cancel_new_work() {
+        let s = Sessions::default();
+        let first = sample(5);
+        s.stop_watch(&first).unwrap();
+        assert!(s.begin(&first).is_err());
+        let second = sample(6);
+        let flag = s.begin(&second).unwrap();
+        assert!(s.stop_watch(&first).is_err());
+        assert!(!flag.load(Ordering::Acquire));
+        s.stop_watch(&second).unwrap();
+        assert!(flag.load(Ordering::Acquire));
+        assert!(s.check_current(&second).is_err());
+    }
+    #[test]
+    fn local_replacement_invalidates_old_ticket_even_if_side_matches() {
+        let s = Sessions::default();
+        let mut a = sample(1);
+        let mut b = sample(2);
+        a.ticket = s.plan(&a).unwrap()["ticket"].as_str().unwrap().into();
+        let r = s.plan(&b).unwrap();
+        assert_eq!(r["reused"], false);
+        assert!(s.confirm(&a).is_err());
+        b.ticket = r["ticket"].as_str().unwrap().into();
+        assert!(s.confirm(&b).is_ok());
     }
     #[test]
     fn confirmation_is_one_shot() {

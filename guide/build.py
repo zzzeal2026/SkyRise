@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE_DIR = ROOT / "guide"
 DIST_DIR = ROOT / "dist"
-SOURCE = GUIDE_DIR / "WindowGuide.cs"
+SOURCES = [GUIDE_DIR / "WindowGuide.cs", GUIDE_DIR / "Monitor.cs"]
 OUTPUT = DIST_DIR / "skyrise-guide.exe"
 
 CSC_CANDIDATES = [
@@ -39,13 +39,14 @@ def resolve_gac_assembly(name: str) -> Path:
     return matches[0]
 
 
-def compile_target() -> None:
-    if not SOURCE.is_file():
-        raise RuntimeError(f"找不到源文件: {SOURCE}")
+def compile_target(output: Path = OUTPUT, *, isolated: bool = False) -> None:
+    for source in SOURCES:
+        if not source.is_file():
+            raise RuntimeError(f"找不到源文件: {source}")
 
     csc = resolve_csc()
     gac_paths = [resolve_gac_assembly(name) for name in GAC_ASSEMBLIES]
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     command = [
         str(csc),
@@ -56,14 +57,18 @@ def compile_target() -> None:
         "/debug-",
         "/codepage:65001",
         "/utf8output",
-        f"/out:{OUTPUT}",
+        f"/out:{output}",
         "/r:System.dll",
         "/r:System.Core.dll",
         "/r:System.Drawing.dll",
         "/r:System.Windows.Forms.dll",
     ]
+    if isolated:
+        if output.resolve() == OUTPUT.resolve():
+            raise ValueError("Isolated test builds cannot replace the application helper")
+        command.append("/define:SKYRISE_ISOLATED_WINDOW")
     command.extend(f"/r:{assembly}" for assembly in gac_paths)
-    command.append(str(SOURCE))
+    command.extend(str(source) for source in SOURCES)
 
     result = subprocess.run(
         command,
@@ -77,23 +82,23 @@ def compile_target() -> None:
         if output_text:
             print(output_text, file=sys.stderr)
         raise RuntimeError(f"csc 编译失败，退出码 {result.returncode}")
-    if not OUTPUT.is_file() or OUTPUT.stat().st_size == 0:
+    if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("csc 返回成功，但没有生成可执行文件")
 
 
-def run_selftest() -> None:
+def run_selftest(flag: str, expected: str, timeout: int = 20) -> None:
     result = subprocess.run(
-        [str(OUTPUT), "--selftest"],
+        [str(OUTPUT), flag],
         cwd=str(ROOT),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        timeout=20,
+        timeout=timeout,
         creationflags=CREATE_NO_WINDOW,
         check=False,
     )
-    if result.returncode != 0 or result.stdout != b"selftest-ok\n" or result.stderr:
+    if result.returncode != 0 or result.stdout != (expected + "\n").encode("ascii") or result.stderr:
         raise RuntimeError(
-            "隔离自检失败: "
+            f"{flag} 隔离自检失败: "
             f"exit={result.returncode}, stdout={result.stdout!r}, stderr={result.stderr!r}"
         )
 
@@ -103,7 +108,12 @@ def main() -> int:
     parser.add_argument(
         "--selftest",
         action="store_true",
-        help="构建后运行 --selftest（会创建本程序自己的无激活测试窗，不读取其他窗口）",
+        help="构建后运行 --selftest（仅使用本程序自己的无激活测试窗）",
+    )
+    parser.add_argument(
+        "--watch-selftest",
+        action="store_true",
+        help="构建后运行 --watch-selftest（仅使用本程序自己的无激活测试窗）",
     )
     args = parser.parse_args()
 
@@ -111,8 +121,11 @@ def main() -> int:
         compile_target()
         print(f"已生成 {OUTPUT}")
         if args.selftest:
-            run_selftest()
+            run_selftest("--selftest", "selftest-ok")
             print("selftest-ok")
+        if args.watch_selftest:
+            run_selftest("--watch-selftest", "watch-selftest-ok", timeout=25)
+            print("watch-selftest-ok")
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"错误: {exc}", file=sys.stderr)

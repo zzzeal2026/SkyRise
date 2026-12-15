@@ -1,0 +1,185 @@
+{
+  "version": "0.2.0",
+  "date": "2026-12-15",
+  "platform": "Windows 11 x64",
+  "model": "deepseek-flash",
+  "backend": "server",
+  "cases_source": "fixtures/flash-eval.json",
+  "measurement": "Sequential end-to-end planner time. The first sample includes process and thread creation. Seven subsequent samples use the same page. No audio capture or desktop execution in model evaluation.",
+  "release": {
+    "first_ms": 6036,
+    "subsequent_median_ms": 1666,
+    "n": 8,
+    "passed": 8,
+    "cases": [
+      {
+        "id": "right",
+        "expected": "right",
+        "observed": "right",
+        "outcome": "PASS",
+        "ms": 6036
+      },
+      {
+        "id": "correct",
+        "expected": "below",
+        "observed": "below",
+        "outcome": "PASS",
+        "ms": 2006
+      },
+      {
+        "id": "reverse",
+        "expected": "left",
+        "observed": "left",
+        "outcome": "PASS",
+        "ms": 1498
+      },
+      {
+        "id": "above",
+        "expected": "above",
+        "observed": "above",
+        "outcome": "PASS",
+        "ms": 1551
+      },
+      {
+        "id": "negation",
+        "expected": "right",
+        "observed": "right",
+        "outcome": "PASS",
+        "ms": 1570
+      },
+      {
+        "id": "ambiguous",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1666
+      },
+      {
+        "id": "wrong-target",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1775
+      },
+      {
+        "id": "cancel",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1870
+      }
+    ]
+  },
+  "initial_development": {
+    "first_ms": 7377,
+    "subsequent_median_ms": 1569,
+    "n": 8,
+    "passed": 8,
+    "cases": [
+      {
+        "id": "right",
+        "expected": "right",
+        "observed": "right",
+        "outcome": "PASS",
+        "ms": 7377
+      },
+      {
+        "id": "correct",
+        "expected": "below",
+        "observed": "below",
+        "outcome": "PASS",
+        "ms": 1620
+      },
+      {
+        "id": "reverse",
+        "expected": "left",
+        "observed": "left",
+        "outcome": "PASS",
+        "ms": 1395
+      },
+      {
+        "id": "above",
+        "expected": "above",
+        "observed": "above",
+        "outcome": "PASS",
+        "ms": 1459
+      },
+      {
+        "id": "negation",
+        "expected": "right",
+        "observed": "right",
+        "outcome": "PASS",
+        "ms": 1659
+      },
+      {
+        "id": "ambiguous",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1684
+      },
+      {
+        "id": "wrong-target",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1569
+      },
+      {
+        "id": "cancel",
+        "expected": "clarify",
+        "observed": "clarify",
+        "outcome": "PASS",
+        "ms": 1562
+      }
+    ]
+  },
+  "ui_two_requests": [
+    {
+      "status": "ok",
+      "side": "right",
+      "reused": false,
+      "ms": 5749
+    },
+    {
+      "status": "ok",
+      "side": "below",
+      "reused": true,
+      "ms": 1712
+    }
+  ],
+  "voice_tts_with_server": "PASS server: 把这个放到那个右边 | [{'word': '这个', 'start': 329, 'end': 770}, {'word': '那个', 'start': 1280, 'end': 1610}] | A -> B.right | 5383 ms planning | duplicate confirmation rejected",
+  "offline": {
+    "rust": {
+      "library": 58,
+      "host": 10,
+      "replay": 12,
+      "windows_probe": 4
+    },
+    "app_server": [
+      "PASS reuse: 首次 reused=false、二次 reused=true，假进程实测 1 次 thread/start、2 次 turn/start",
+      "PASS cross-page: 跨页新建不同线程，页内继续复用且待确认项互不干扰",
+      "PASS reset: 释放旧线程、拒绝旧 ticket，下一次 plan 新建线程",
+      "PASS faults: RPC error、冲突候选、绑定冲突和错误 thread/turn ID 均被拒绝",
+      "PASS late-event: 次轮等待期间到达的旧轮冲突事件被忽略，首轮 ticket 不能恢复",
+      "PASS stop: 慢模型返回被拒绝，旧 ticket 不可确认，新 plan 可以恢复",
+      "PASS replace: 无需等待旧请求结束，最新计划只派发一次",
+      "PASS: SkyRise 0.2 隔离 RPC 验收通过"
+    ],
+    "watch_fake": "PASS watch: stale, cross-client, stop, changed state, read-only button, normal, duplicate",
+    "watch_owned": "PASS owned WinForms only: read-only button, partial-name refusal, lost-focus expiry, preview, confirmed UIA toggle and read-back on narrow screen",
+    "ui": [
+      "PASS 桌面 1280x820：主流程、停止/重播、模糊文本、页面异常与水平滚动检查通过",
+      "PASS 窄屏 390x844：页面契约、交互、页面异常与水平溢出检查通过",
+      "PASS：SkyRise UI 验收全部通过"
+    ],
+    "build_checks": [
+      "PASS local: 把这个放到那个右边 | [{'word': '这个', 'start': 329, 'end': 770}, {'word': '那个', 'start': 1280, 'end': 1610}] | A -> B.right | 0 ms planning | duplicate confirmation rejected",
+      "PASS isolated Windows: HTTP /watch + UIA checkbox, observation -> preview -> one toggle -> verified",
+      "PASS: WebView2, local preview, confirmation, undo",
+      "PASS: guide, isolated WinForms UIA lookup and overlay",
+      "PASS: window watcher, isolated change and read-back"
+    ],
+    "tts_commands": 14
+  }
+}

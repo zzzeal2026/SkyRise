@@ -1152,3 +1152,220 @@ footer svg {
     max-width: 98px;
   }
 }
+
+/* Resident planning and the explicitly scoped Windows watcher. */
+#resident,
+.resident-info,
+.guide-switch,
+.observation-line,
+.move-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#resident {
+  margin-top: 14px;
+  padding: 7px 9px 7px 12px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #5144aa;
+  justify-content: space-between;
+  font-size: 12px;
+}
+#resident + .pair {
+  margin-top: 16px;
+}
+#resident[hidden] + .pair {
+  margin-top: 20px;
+}
+.resident-info {
+  min-width: 0;
+}
+.resident-info svg {
+  width: 15px;
+  height: 15px;
+}
+#forget {
+  border: 0;
+  font-size: 12px;
+  color: #5440ad;
+  background: transparent;
+  padding: 5px;
+  min-height: 27px;
+}
+#forget:hover {
+  background: #e9e6fb;
+}
+#guide-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  width: min(445px, calc(100vw - 28px));
+}
+.guide-switch {
+  background: #f2f3f7;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+  margin: 17px 0 15px;
+}
+.guide-switch button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  color: #656b7c;
+  border-radius: 7px;
+  min-height: 32px;
+  padding: 5px 12px;
+}
+.guide-switch button[aria-pressed='true'] {
+  background: white;
+  color: var(--brand);
+  font-weight: 600;
+  box-shadow: 0 1px 4px #1c2d5215;
+}
+.guide-switch button:disabled {
+  opacity: 0.65;
+}
+#guide-form .label {
+  margin-bottom: 6px;
+}
+#guide-dialog input:disabled {
+  background: #f7f8fb;
+  color: #484b5a;
+  opacity: 1;
+}
+#observed {
+  margin-top: 15px;
+  padding: 12px 13px;
+  background: #f4f7f9;
+  border-radius: 10px;
+}
+.observation-line {
+  justify-content: space-between;
+  color: #555e71;
+  font-size: 13px;
+}
+.observation-line + .observation-line {
+  margin-top: 8px;
+}
+#watch-state {
+  color: #157963;
+  font-weight: 500;
+}
+#watch-age {
+  font-variant-numeric: tabular-nums;
+  color: #73798c;
+  font-size: 12px;
+}
+#watch-value {
+  color: var(--text);
+  font-weight: 600;
+}
+#watch-prepare {
+  flex: 1;
+  color: #523cc0;
+  border-color: #d8d2ff;
+  background: #f5f3ff;
+  font-weight: 600;
+}
+#watch-prepare:hover:enabled {
+  background: #ebe7ff;
+}
+#toggle-preview {
+  background: #fff8eb;
+  border: 1px solid #f2ddae;
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: 11px;
+}
+#toggle-preview p {
+  margin: 8px 0 0;
+  color: #895221;
+  font-size: 13px;
+}
+.move-line {
+  gap: 12px;
+  color: #594224;
+}
+.move-line strong {
+  color: #78430a;
+}
+#guide-cancel.stop-live {
+  flex: 1;
+  color: #92452e;
+}
+#watch-apply:not([hidden]) + #guide-cancel,
+#watch-prepare:not([hidden]) ~ #guide-cancel {
+  flex: 0 0 auto;
+}
+#guide-form #guide-status {
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+#guide-form .actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+#guide-form .actions button {
+  min-height: 40px;
+}
+#guide-go,
+#watch-apply {
+  flex: 1;
+}
+@media (max-width: 470px) {
+  .backend select {
+    max-width: 134px;
+  }
+  #guide-form {
+    padding: 17px;
+  }
+  .guide-switch button {
+    padding: 6px;
+  }
+  #guide-form .actions button {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 370px) {
+  .backend select {
+    max-width: 104px;
+  }
+  #guide-form {
+    padding: 15px;
+  }
+}
+
+@media (min-width: 811px) and (min-height: 710px) {
+  main {
+    height: calc(100dvh - 67px);
+    min-height: 0;
+  }
+  aside {
+    min-height: 0;
+    overflow: auto;
+  }
+  .journal {
+    min-height: 94px;
+    overflow-y: auto;
+  }
+  .journal #log li {
+    display: flex;
+  }
+  #log {
+    gap: 9px;
+  }
+  .control:has(#resident:not([hidden])) {
+    padding-top: 18px;
+    padding-bottom: 10px;
+  }
+  #resident:not([hidden]) + .pair {
+    margin-top: 10px;
+    margin-bottom: 12px;
+  }
+  #resident {
+    margin-top: 10px;
+  }
+}

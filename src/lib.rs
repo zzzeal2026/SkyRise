@@ -1,3 +1,4 @@
+pub mod app_server;
 pub mod child_job;
 pub mod engine;
 pub mod flash;

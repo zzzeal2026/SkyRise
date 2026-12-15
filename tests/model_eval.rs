@@ -17,13 +17,15 @@ struct Case {
 fn flash_eval() {
     let backend = match std::env::var("SKYRISE_EVAL_BACKEND").as_deref() {
         Ok("api") => Backend::Api,
+        Ok("server") => Backend::Server,
         Ok("cli") | Err(_) => Backend::Cli,
-        _ => panic!("choose cli or api"),
+        _ => panic!("choose server, cli or api"),
     };
     let cases: Vec<Case> =
         serde_json::from_str(include_str!("../fixtures/flash-eval.json")).unwrap();
     let mut passed = 0;
     println!("model={} channel={backend:?}", skyrise::flash::MODEL);
+    let mut timings = Vec::new();
     for c in &cases {
         let now = Instant::now();
         let got = match decide(
@@ -37,6 +39,8 @@ fn flash_eval() {
             Err(s) if s == skyrise::flash::CLARIFY => "clarify".to_owned(),
             Err(s) => format!("ERROR: {s}"),
         };
+        let elapsed = now.elapsed().as_millis();
+        timings.push(elapsed);
         let ok = got == c.expected;
         println!(
             "{}\t{}\t{}\t{}\t{} ms",
@@ -44,9 +48,21 @@ fn flash_eval() {
             c.expected,
             got,
             if ok { "PASS" } else { "FAIL" },
-            now.elapsed().as_millis()
+            elapsed
         );
         passed += usize::from(ok);
+    }
+    if matches!(backend, Backend::Server) {
+        skyrise::app_server::reset("standalone");
+        let (cold, warm) = timings.split_first_mut().unwrap();
+        warm.sort_unstable();
+        if !warm.is_empty() {
+            let mid = (warm[(warm.len() - 1) / 2] + warm[warm.len() / 2]) as f64 / 2.0;
+            println!(
+                "first request {cold} ms; subsequent median {mid} ms (n={})",
+                warm.len()
+            );
+        }
     }
     println!("score {passed}/{}", cases.len());
     assert_eq!(passed, cases.len());

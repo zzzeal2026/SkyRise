@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="skyrise" content="@TOKEN@" />
     <title>SkyRise · 实验流程</title>
+    <meta name="description" content="SkyRise · 通过语音和指向调整画布，在指定窗口跟踪控件。" />
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="stylesheet" href="/app.css" />
     <script defer src="/app.js"></script>
+    <script defer src="/window-panel.js"></script>
   </head>
   <body>
     <header>
@@ -16,7 +18,7 @@
         ><span class="divider"></span><span class="file"><i data-icon="flow"></i>实验流程</span>
       </div>
       <div class="toolbar">
-        <button id="guide" class="quiet" hidden title="只读窗口指引" aria-label="窗口指引">
+        <button id="guide" class="quiet" hidden title="窗口指引与持续跟踪" aria-label="窗口指引">
           <i data-icon="target"></i><span>窗口指引</span>
         </button>
         <button id="undo" class="quiet" disabled title="撤销上一步 (Ctrl + Z)">
@@ -28,7 +30,8 @@
           ><i data-icon="cpu"></i
           ><select aria-label="规划方式" id="backend">
             <option value="local">本地规则</option>
-            <option value="cli" disabled>Flash · 本机 CLI</option>
+            <option value="server" disabled>Flash · 常驻会话</option>
+            <option value="cli" disabled>Flash · 单次 CLI</option>
             <option value="api" disabled>Flash · 官方 API</option></select
           ><i data-icon="chevron"></i
         ></label>
@@ -92,6 +95,12 @@
       <aside>
         <section class="control">
           <h1><i data-icon="pointer"></i>协作指令</h1>
+          <div id="resident" hidden>
+            <div class="resident-info">
+              <i data-icon="cpu"></i><span id="session-status" role="status">首次预览时连接 Flash</span>
+            </div>
+            <button type="button" id="forget" title="结束常驻会话并清除当前预览">结束会话</button>
+          </div>
           <div class="pair">
             <button id="from" class="binding" title="重新指定移动对象">
               <small>这个</small><strong>离线评估</strong></button
@@ -139,7 +148,7 @@
         </section>
         <footer>
           <div><i data-icon="shield"></i><span id="privacy">仅在本机处理，不采集桌面</span></div>
-          <span id="version">v0.1</span>
+          <span id="version">v0.2</span>
         </footer>
       </aside>
     </main>
@@ -151,22 +160,38 @@
             <i data-icon="close"></i>
           </button>
         </div>
-        <p>输入要找的按钮或选项卡名称。点击开始后，在 3 秒内把鼠标移到目标窗口上，无需点击。</p>
+        <div class="guide-switch" role="group" aria-label="窗口模式" hidden>
+          <button type="button" id="guide-once" aria-pressed="true">单次指引</button>
+          <button type="button" id="guide-watch" aria-pressed="false">持续跟踪</button>
+        </div>
+        <p id="guide-help">输入控件名称，开始后在 3 秒内把鼠标移到目标窗口上，无需点击。</p>
         <label for="control-name" class="label">控件名称</label>
         <input
           type="text"
           id="control-name"
           maxlength="60"
           autocomplete="off"
-          placeholder="例如：保存"
+          placeholder="例如：自动换行"
           required
         />
-        <div id="guide-status" role="status">
-          仅在本机读取该窗口的控件名称。找到唯一匹配项后标注 3 秒，不执行点击。
+        <div id="observed" hidden>
+          <div class="observation-line"><span id="watch-state"></span><span id="watch-age"></span></div>
+          <div class="observation-line">
+            <span id="watch-kind"></span><strong id="watch-value"></strong>
+          </div>
+        </div>
+        <div id="guide-status" role="status" aria-live="polite"></div>
+        <div id="toggle-preview" hidden>
+          <div class="move-line">
+            <span id="toggle-from"></span><i data-icon="right"></i><strong id="toggle-to"></strong>
+          </div>
+          <p>请核对目标窗口和高亮的复选框。确认将直接更改该应用的设置，画布撤销无法恢复。</p>
         </div>
         <div class="actions">
-          <button type="submit" id="guide-go" class="primary">开始指引</button
-          ><button id="guide-cancel" type="button">取消</button>
+          <button type="submit" id="guide-go" class="primary">开始指引</button>
+          <button type="button" id="watch-prepare" hidden>预览切换</button>
+          <button type="button" id="watch-apply" class="primary" hidden>确认切换</button>
+          <button id="guide-cancel" type="button">关闭</button>
         </div>
       </form>
     </dialog>

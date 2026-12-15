@@ -342,6 +342,24 @@ namespace SkyRise.Guide
                 return passed ? 0 : 1;
             }
 
+            if (args != null && args.Length == 1 && string.Equals(args[0], "--watch-selftest", StringComparison.Ordinal))
+            {
+                DpiAwareness.Enable();
+                bool passed = WatchSelfTest.Run();
+                StatusProtocol.WriteAsciiLine(passed ? "watch-selftest-ok" : "watch-selftest-fail");
+                return passed ? 0 : 1;
+            }
+
+            if (args != null && args.Length == 1 && string.Equals(args[0], "--watch", StringComparison.Ordinal))
+            {
+                try
+                {
+                    DpiAwareness.Enable();
+                }
+                catch (Exception) { }
+                return WatchController.Run();
+            }
+
             if (args == null || args.Length != 1 || !string.Equals(args[0], "--find", StringComparison.Ordinal))
             {
                 StatusProtocol.WriteStatus(GuideStatus.Error);
@@ -372,7 +390,18 @@ namespace SkyRise.Guide
         [DllImport("user32.dll")]
         private static extern IntPtr WindowFromPoint(NativeMethods.POINT point);
 
-        private struct TargetWindow
+        // UIA IsOffscreen can be false even for a fully covered control. Check
+        // the control's center against the selected top-level window as well.
+        internal static bool CoversCenter(IntPtr root, PixelBounds bounds)
+        {
+            NativeMethods.POINT center = new NativeMethods.POINT();
+            center.X = bounds.X + bounds.Width / 2;
+            center.Y = bounds.Y + bounds.Height / 2;
+            IntPtr hit = WindowFromPoint(center);
+            return hit != IntPtr.Zero && NativeMethods.GetAncestor(hit, NativeMethods.GA_ROOT) == root;
+        }
+
+        internal struct TargetWindow
         {
             public IntPtr Handle;
             public uint ProcessId;
@@ -398,22 +427,11 @@ namespace SkyRise.Guide
                 Thread.Sleep(HoverDelayMs);
 
                 NativeMethods.POINT cursor;
-                if (!GetCursorPos(out cursor))
-                {
-                    return GuideStatus.Error;
-                }
-
-                IntPtr hit = WindowFromPoint(cursor);
-                if (hit == IntPtr.Zero)
-                {
-                    return GuideStatus.Unsupported;
-                }
-
-                IntPtr root = NativeMethods.GetAncestor(hit, NativeMethods.GA_ROOT);
                 TargetWindow target;
-                if (!TryCaptureTarget(root, out target))
+                GuideStatus captureFailure;
+                if (!TryCaptureHoveredWindow(out target, out cursor, out captureFailure))
                 {
-                    return GuideStatus.Unsupported;
+                    return captureFailure;
                 }
 
                 UiaSearchJob job = new UiaSearchJob(target.Handle, query);
@@ -442,6 +460,37 @@ namespace SkyRise.Guide
             {
                 return GuideStatus.Error;
             }
+        }
+
+        internal static bool TryCaptureHoveredWindow(
+            out TargetWindow target,
+            out NativeMethods.POINT cursor,
+            out GuideStatus failure)
+        {
+            target = new TargetWindow();
+            cursor = new NativeMethods.POINT();
+            failure = GuideStatus.Unsupported;
+
+            if (!GetCursorPos(out cursor))
+            {
+                failure = GuideStatus.Error;
+                return false;
+            }
+
+            IntPtr hit = WindowFromPoint(cursor);
+            if (hit == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            IntPtr root = NativeMethods.GetAncestor(hit, NativeMethods.GA_ROOT);
+            if (!TryCaptureTarget(root, out target))
+            {
+                return false;
+            }
+
+            failure = GuideStatus.Found;
+            return true;
         }
 
         private static bool TryCaptureTarget(IntPtr root, out TargetWindow target)
@@ -745,7 +794,7 @@ namespace SkyRise.Guide
             }
         }
 
-        private static bool TryMapKind(ControlType type, out UiControlKind kind)
+        internal static bool TryMapKind(ControlType type, out UiControlKind kind)
         {
             kind = UiControlKind.Button;
             if (type == null)
@@ -761,7 +810,7 @@ namespace SkyRise.Guide
             return false;
         }
 
-        private static bool TryConvertBounds(System.Windows.Rect rect, out PixelBounds bounds)
+        internal static bool TryConvertBounds(System.Windows.Rect rect, out PixelBounds bounds)
         {
             bounds = new PixelBounds();
             double left = rect.Left;
@@ -1266,7 +1315,7 @@ namespace SkyRise.Guide
             }
         }
 
-        private static void ApplyBitmap(IntPtr hwnd, Bitmap bitmap, int x, int y)
+        internal static void ApplyBitmap(IntPtr hwnd, Bitmap bitmap, int x, int y)
         {
             int width = bitmap.Width;
             int height = bitmap.Height;

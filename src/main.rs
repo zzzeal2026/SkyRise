@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod guide;
 mod host;
+mod monitor;
 mod voice;
 use host::Host;
 use std::{env, io::Write};

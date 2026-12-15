@@ -42,7 +42,13 @@ def main() -> None:
         if guide.stdout.strip() != b"selftest-ok":
             raise RuntimeError("Window guide self-test did not return the success marker")
         print("PASS: guide, isolated WinForms UIA lookup and overlay")
-    package = DIST / "SkyRise-0.1.0-windows-x64.zip"
+        watched = subprocess.run([str(DIST / "skyrise-guide.exe"), "--watch-selftest"], cwd=ROOT,
+                                 timeout=30, capture_output=True, check=True)
+        if watched.stdout.strip() != b"watch-selftest-ok":
+            raise RuntimeError("Window watcher did not verify the expected checkbox state")
+        print("PASS: window watcher, isolated change and read-back")
+        run(sys.executable, "-X", "utf8", "tools/window-flow.py", str(DIST / "skyrise.exe"), timeout=40)
+    package = DIST / "SkyRise-0.2.0-windows-x64.zip"
     with ZipFile(package, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for name in ("skyrise.exe", "skyrise-voice.exe", "skyrise-guide.exe"):
             archive.write(DIST / name, "SkyRise/" + name)

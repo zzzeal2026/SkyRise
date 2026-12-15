@@ -1,8 +1,8 @@
 //! The same local API powers WebView2 and the headless integration tests.
-use crate::{guide, voice};
+use crate::{guide, monitor, voice};
 use serde_json::{json, Value};
 use skyrise::{
-    flash, planner,
+    app_server, flash, planner,
     session::{Input, Reply, Sessions},
 };
 use std::{
@@ -84,7 +84,13 @@ impl Host {
     pub fn run(self) {
         for req in self.server.incoming_requests() {
             let state = self.state.clone();
-            if state.jobs.fetch_add(1, Ordering::AcqRel) >= 24 {
+            // Keep a few dispatch slots free for a stop, even during slow model calls.
+            let limit = if matches!(req.url(), "/stop" | "/reset" | "/watch/stop") {
+                28
+            } else {
+                24
+            };
+            if state.jobs.fetch_add(1, Ordering::AcqRel) >= limit {
                 state.jobs.fetch_sub(1, Ordering::AcqRel);
                 reject(req, 503);
                 continue;
@@ -122,12 +128,20 @@ impl State {
                     "text/javascript; charset=utf-8",
                     include_str!("../ui/app.js"),
                 ),
+                "/window-panel.js" => response(
+                    req,
+                    200,
+                    "text/javascript; charset=utf-8",
+                    include_str!("../ui/window-panel.js"),
+                ),
                 "/mark.svg" => response(req, 200, "image/svg+xml", include_str!("../ui/mark.svg")),
                 "/capabilities" => api_response(
                     req,
-                    Ok(
-                        json!({"voice":self.voice,"guide":guide::available(),"cli":self.cli,"api":self.api,"model":flash::MODEL}),
-                    ),
+                    Ok(json!({
+                        "voice": self.voice, "guide": guide::available(), "watch": monitor::available(),
+                        "server": self.cli, "cli": self.cli, "api": self.api, "model": flash::MODEL,
+                        "version": env!("CARGO_PKG_VERSION")
+                    })),
                 ),
                 _ => reject(req, 404),
             }
@@ -152,6 +166,30 @@ impl State {
         };
         let result: Result<Value, String> = match path.as_str() {
             "/plan" => self.sessions.plan(&i),
+            "/reset" => self.sessions.begin(&i).map(|_| {
+                app_server::reset(&i.client);
+                json!({"reset":true})
+            }),
+            "/watch/start" if monitor::available() => self
+                .sessions
+                .begin(&i)
+                .and_then(|flag| monitor::start(&i, flag)),
+            "/watch/poll" => self
+                .sessions
+                .check_current(&i)
+                .and_then(|_| monitor::poll(&i)),
+            "/watch/prepare" => self
+                .sessions
+                .check_current(&i)
+                .and_then(|_| monitor::prepare(&i)),
+            "/watch/apply" => self
+                .sessions
+                .check_current(&i)
+                .and_then(|_| monitor::apply(&i)),
+            "/watch/stop" => self.sessions.stop_watch(&i).map(|_| {
+                let _ = monitor::stop(&i);
+                json!({"stopped":true})
+            }),
             "/confirm" => self.sessions.confirm(&i),
             "/stop" => self.sessions.begin(&i).map(|_| json!({"stopped":true})),
             "/guide" if guide::available() => self

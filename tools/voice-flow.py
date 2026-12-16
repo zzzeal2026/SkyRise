@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "voice"))
 from build import CREATE_NO_WINDOW, DIST_DIR, TTS_HELPER_SOURCE, compile_target, run_bridge, validate_final
 
 
-def run(flash: bool) -> None:
+def run(flash: bool, server: bool = False) -> None:
     phrase = "把这个放到那个右边"
     with tempfile.TemporaryDirectory(dir=DIST_DIR) as tmp:
         base = Path(tmp)
@@ -54,7 +54,7 @@ def run(flash: bool) -> None:
         # A fixed synthetic track, independent of recognized word boundaries.
         # Late receipt at 3200 ms should ignore the current C selection.
         track = [{"t": 0, "target": "A"}, {"t": 1000, "target": "B"}, {"t": 1900, "target": "C"}]
-        source = "cli" if flash else "local"
+        source = "server" if server else "cli" if flash else "local"
         response = post("/plan", backend=source, text=final["text"], source="C", anchor="A",
                         mentions=final["mentions"], hits=track, elapsed=3200)
         plan = {"rev": 1, "source": "A", "anchor": "B", "side": "right"}
@@ -71,5 +71,8 @@ def run(flash: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--flash", action="store_true")
-    run(parser.parse_args().flash)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--flash", action="store_true")
+    modes.add_argument("--server", action="store_true", help="Use a persistent DeepSeek Flash session")
+    args = parser.parse_args()
+    run(args.flash, args.server)

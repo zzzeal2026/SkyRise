@@ -39,7 +39,7 @@ const svg = (name) =>
   '"/></svg>';
 $$('[data-icon]').forEach((i) => (i.innerHTML = svg(i.dataset.icon)));
 const token = $('meta[name=skyrise]').content;
-const client = crypto.randomUUID();
+let client = crypto.randomUUID();
 const names = { A: '离线评估', B: '模型训练', C: '数据准备' };
 const sides = { right: '右边', below: '下面', left: '左边', above: '上面' };
 const cancelWords = new Set([
@@ -82,7 +82,7 @@ async function api(route, id, extra = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-SkyRise': token },
     body: JSON.stringify({ client, seq: id, version, ...extra }),
-    keepalive: route === 'stop',
+    keepalive: ['stop', 'watch/stop', 'reset'].includes(route),
   });
   if (!response.ok) throw Error('本机服务没有接受请求，请重试。');
   const data = await response.json();
@@ -243,7 +243,33 @@ function drawWires() {
   $('#wire1').setAttribute('d', route(rect('C'), rect('B')));
   $('#wire2').setAttribute('d', route(rect('B'), rect('A')));
 }
+function formatTime(ms) {
+  return ms < 1000 ? (ms < 1 ? '<1' : ms) + ' ms' : (ms / 1000).toFixed(2) + ' 秒';
+}
+let residentTimer;
+function residentStatus(message) {
+  clearTimeout(residentTimer);
+  $('#session-status').textContent = message;
+  residentTimer = setTimeout(() => {
+    $('#session-status').textContent = '下一条指令将按需连接';
+  }, 120000);
+}
+function forgetSession() {
+  // Send the reset under the old page ID. A delayed request cannot revive it,
+  // and a new preview cannot overtake reset and inherit the old context.
+  clearRound(false);
+  api('reset', seq).catch(() => {});
+  client = crypto.randomUUID();
+  residentStatus('首次预览时连接 Flash');
+  sync();
+}
+$('#forget').onclick = () => {
+  forgetSession();
+  show('已结束本页会话，下次预览将创建新会话。');
+  log('reset', '已结束 Flash 会话');
+};
 function clearRound(notify = true) {
+  if (state === 'planning' && backend.value === 'server') residentStatus('已取消上一条指令');
   const busy = state !== 'idle';
   ++seq;
   pending = null;
@@ -252,7 +278,7 @@ function clearRound(notify = true) {
   picking = '';
   $('#cursor').hidden = true;
   $$('.node').forEach((n) => delete n.dataset.active);
-  if (notify && busy) api('stop', seq).catch(() => {});
+  if (busy && notify) api('stop', seq).catch(() => {});
   return seq;
 }
 function stop(why = '已停止，未确认的操作已取消。') {
@@ -280,10 +306,13 @@ async function preview(extra = {}, forceLocal = false) {
   state = 'planning';
   sync();
   const channel = forceLocal ? 'local' : backend.value;
+  if (channel === 'server') residentStatus('正在等待 Flash 回复…');
   show(channel === 'local' ? '正在核对指令…' : 'DeepSeek Flash 正在解析，可随时停止。', 'busy');
   try {
     const result = await api('plan', id, { text, source, anchor, backend: channel, ...extra });
     if (id !== seq) return;
+    if (channel === 'server')
+      residentStatus((result.reused ? '复用会话' : '新建会话') + ' · ' + formatTime(result.ms));
     const p = result.plan;
     source = p.source;
     anchor = p.anchor;
@@ -297,17 +326,17 @@ async function preview(extra = {}, forceLocal = false) {
     show('虚线为预览，确认后移动到“' + names[anchor] + '”' + sides[p.side] + '。');
     log(
       'spark',
-      (channel === 'local' ? '本地' : 'Flash') +
+      (channel === 'local' ? '本地' : channel === 'server' ? 'Flash 常驻' : 'Flash') +
         '预览：' +
         names[source] +
         ' → ' +
         sides[p.side] +
         ' · ' +
-        (result.ms < 1 ? '<1' : result.ms) +
-        ' ms',
+        formatTime(result.ms),
     );
   } catch (e) {
     fail(id, e);
+    if (channel === 'server' && seq === id + 1 && state === 'idle') residentStatus('未生成预览，请重试');
   }
 }
 async function confirmMove() {
@@ -344,7 +373,8 @@ function undo() {
   log('undo', '已撤销上一次移动');
 }
 function reset() {
-  clearRound();
+  if (backend.value === 'server') forgetSession();
+  else clearRound();
   coords = structuredClone(initial);
   history = [];
   source = 'A';
@@ -547,27 +577,38 @@ $('#zoom').onclick = () => {
   zoom = 1;
   draw();
 };
+let previousBackend = backend.value;
 backend.onchange = () => {
-  clearRound();
+  if (previousBackend === 'server') forgetSession();
+  else clearRound();
+  previousBackend = backend.value;
+  $('#resident').hidden = backend.value !== 'server';
+  if (backend.value === 'server') residentStatus('首次预览时连接 Flash');
   sync();
-  const local = backend.value === 'local';
-  $('#privacy').textContent = local
-    ? '仅在本机处理，不采集桌面'
-    : backend.value === 'cli'
-      ? '由本机 CLI 调用 Flash · 发送指令与节点'
-      : '由 Flash API 解析指令与节点';
+  $('#privacy').textContent = {
+    local: '仅在本机处理，不采集桌面',
+    cli: 'CLI · 向 Flash 发送指令与节点',
+    server: '常驻 · 向 Flash 发送指令与节点',
+    api: '由 Flash API 解析指令与节点',
+  }[backend.value];
   show(
-    local
+    backend.value === 'local'
       ? '使用本地规则解析中文方向。'
-      : '预览时将指令和节点交给 Flash。快捷方向和回放始终在本机处理。',
+      : backend.value === 'server'
+        ? '临时会话仅本页复用，空闲 2 分钟后释放。'
+        : '点击预览时发送指令和节点。方向按钮与回放在本机处理。',
   );
 };
+window.addEventListener('pagehide', () => {
+  if (backend.value === 'server' && !$('#guide-dialog').open) forgetSession();
+});
 new ResizeObserver(draw).observe(board);
 reset();
 fetch('/capabilities')
   .then((r) => r.json())
   .then((c) => {
     $('#guide').hidden = !c.guide;
+    $('.guide-switch').hidden = !c.watch;
     canVoice = c.voice;
     $('#voice').disabled = !c.voice;
     if (!c.voice) {
@@ -577,77 +618,7 @@ fetch('/capabilities')
     $('#voice').title = c.voice
       ? '单次聆听，最长 12 秒；录音不上传'
       : '需安装 Windows 中文语音识别和 skyrise-voice.exe';
-    for (const key of ['api', 'cli'])
+    for (const key of ['api', 'cli', 'server'])
       backend.querySelector('option[value=' + key + ']').disabled = !c[key];
   })
   .catch(() => show('无法获取可用功能，请重启本机服务。', 'error'));
-
-// The user must explicitly request one lookup. Switching to the selected window
-// is intentional in this mode. The guide has no shared planning or writing state.
-const gd = $('#guide-dialog'),
-  guideStatus = $('#guide-status'),
-  controlName = $('#control-name');
-const guideHint = guideStatus.textContent;
-let lookup = 0,
-  countdown;
-function closeGuide() {
-  clearInterval(countdown);
-  if (lookup) {
-    lookup = 0;
-    api('stop', ++seq).catch(() => {});
-  }
-  gd.close();
-}
-$('#guide').onclick = () => {
-  stop('已取消画布预览。');
-  guideStatus.textContent = guideHint;
-  guideStatus.className = '';
-  $('#guide-go').disabled = controlName.disabled = false;
-  gd.showModal();
-  controlName.focus();
-};
-$('#guide-close').onclick = $('#guide-cancel').onclick = closeGuide;
-gd.addEventListener('cancel', (e) => {
-  e.preventDefault();
-  closeGuide();
-});
-window.addEventListener('pagehide', () => {
-  if (lookup) closeGuide();
-});
-$('#guide-form').onsubmit = async (e) => {
-  e.preventDefault();
-  if (lookup || !controlName.value.trim()) return;
-  const id = ++seq;
-  lookup = id;
-  $('#guide-go').disabled = controlName.disabled = true;
-  guideStatus.className = 'active';
-  let seconds = 3;
-  const tick = () => {
-    guideStatus.textContent =
-      seconds > 0
-        ? '请把鼠标移到目标窗口内 · ' + seconds + ' 秒后定位'
-        : '正在本机查找，匹配到的控件将短暂高亮。';
-    seconds--;
-  };
-  tick();
-  countdown = setInterval(tick, 1000);
-  try {
-    const r = await api('guide', id, { text: controlName.value.trim() });
-    if (lookup !== id) return;
-    if (r.found) {
-      guideStatus.textContent = '已标出匹配的控件，没有执行点击。';
-      log('target', '已完成一次本机窗口指引');
-    }
-  } catch (err) {
-    if (lookup === id) {
-      guideStatus.className = 'error';
-      guideStatus.textContent = err.message;
-    }
-  } finally {
-    if (lookup === id) {
-      lookup = 0;
-      clearInterval(countdown);
-      $('#guide-go').disabled = controlName.disabled = false;
-    }
-  }
-};

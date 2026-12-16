@@ -18,6 +18,7 @@ pub enum Backend {
     Local,
     Api,
     Cli,
+    Server,
 }
 
 pub fn decide(
@@ -27,6 +28,18 @@ pub fn decide(
     anchor: &str,
     cancel: &AtomicBool,
 ) -> Result<Side, String> {
+    decide_for("standalone", backend, text, source, anchor, cancel).map(|(side, _)| side)
+}
+
+/// The second field is true only if the persistent backend actually reused a thread.
+pub fn decide_for(
+    client: &str,
+    backend: Backend,
+    text: &str,
+    source: &str,
+    anchor: &str,
+    cancel: &AtomicBool,
+) -> Result<(Side, bool), String> {
     if !matches!(source, "A" | "B" | "C") || !matches!(anchor, "A" | "B" | "C") || source == anchor
     {
         return Err("请选择两个不同的节点。".into());
@@ -37,11 +50,22 @@ pub fn decide(
     if cancel.load(Ordering::Acquire) {
         return Err("指令已停止。".into());
     }
-    match backend {
-        Backend::Local => local(text, source, anchor),
-        Backend::Api => flash::plan(text, source, anchor),
-        Backend::Cli => cli(text, source, anchor, cancel),
+    let result = match backend {
+        Backend::Local => local(text, source, anchor).map(|v| (v, false)),
+        Backend::Api => flash::plan(text, source, anchor).map(|v| (v, false)),
+        Backend::Cli => cli(text, source, anchor, cancel).map(|v| (v, false)),
+        Backend::Server => crate::app_server::plan(
+            client,
+            &classification_prompt(text, source, anchor),
+            source,
+            anchor,
+            cancel,
+        ),
+    };
+    if cancel.load(Ordering::Acquire) {
+        return Err("这条指令已停止。".to_owned());
     }
+    result
 }
 
 fn local(text: &str, source: &str, anchor: &str) -> Result<Side, String> {
@@ -148,15 +172,19 @@ pub fn background(cmd: &mut Command) {
     #[cfg(not(windows))]
     let _ = cmd;
 }
-fn cli(text: &str, source: &str, anchor: &str, cancel: &AtomicBool) -> Result<Side, String> {
-    let exe = cli_binary().ok_or("未找到本机 Codex CLI，请选择本地规则或配置官方 API。")?;
+fn classification_prompt(text: &str, source: &str, anchor: &str) -> String {
     let prompt = flash::build_request(text, source, anchor);
     let msgs = &prompt["messages"];
-    let input = format!(
-        "这是无工具的文本分类。禁止调用工具、读写文件或运行命令。只返回一个 JSON 对象。\n{}\n待分类数据：\n{}",
+    format!(
+        "仅处理本轮数据，历史意图不适用于本轮。这是无工具的文本分类。禁止调用工具、读写文件或运行命令。只返回一个 JSON 对象。\n{}\n待分类数据：\n{}",
         msgs[0]["content"].as_str().unwrap_or_default(),
         msgs[1]["content"].as_str().unwrap_or_default()
-    );
+    )
+}
+
+fn cli(text: &str, source: &str, anchor: &str, cancel: &AtomicBool) -> Result<Side, String> {
+    let exe = cli_binary().ok_or("未找到本机 Codex CLI，请选择本地规则或配置官方 API。")?;
+    let input = classification_prompt(text, source, anchor);
     let mut cmd = Command::new(exe);
     background(&mut cmd);
     let mut child = cmd
@@ -244,6 +272,9 @@ fn cli(text: &str, source: &str, anchor: &str, cancel: &AtomicBool) -> Result<Si
         if let Some(t) = item["type"].as_str() {
             match t {
                 "agent_message" if e["type"] == "item.completed" => {
+                    if reply.is_some() {
+                        return Err("收到多个模型答案，请重新预览。".into());
+                    }
                     reply = item["text"].as_str().map(str::to_owned)
                 }
                 "error" | "reasoning" | "agent_message" => {}
